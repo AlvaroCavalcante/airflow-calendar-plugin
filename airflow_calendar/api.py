@@ -1,6 +1,6 @@
 import os
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
@@ -9,6 +9,8 @@ from pydantic import BaseModel
 from airflow.models import DagModel, DagRun
 from airflow.models.dagbag import DagBag
 from airflow.utils.session import create_session
+from airflow.api_fastapi.app import get_auth_manager
+from airflow.api_fastapi.core_api.security import GetUserDep, requires_access_dag
 
 from airflow_calendar.dag_colors import load_dag_colors, save_dag_color
 from airflow_calendar.static_assets import load_modal_styles
@@ -32,13 +34,28 @@ static_path = os.path.join(os.path.dirname(__file__), "static")
 app.mount("/static", StaticFiles(directory=static_path), name="static")
 
 
+def _readable_dag_ids(user) -> set[str]:
+    return get_auth_manager().get_authorized_dag_ids(user=user, method="GET")
+
+
 @app.get("/api/colors")
-def get_colors():
-    return load_dag_colors()
+def get_colors(user: GetUserDep):
+    readable = _readable_dag_ids(user)
+    return {
+        dag_id: color
+        for dag_id, color in load_dag_colors().items()
+        if dag_id in readable
+    }
 
 
-@app.put("/api/colors/{dag_id}")
+@app.put(
+    "/api/colors/{dag_id}",
+    dependencies=[Depends(requires_access_dag(method="PUT"))],
+)
 def set_color(dag_id: str, body: DagColorUpdate):
+    with create_session() as session:
+        if session.get(DagModel, dag_id) is None:
+            raise HTTPException(status_code=404, detail="DAG not found")
     try:
         save_dag_color(dag_id, body.color)
     except ValueError as exc:
@@ -47,7 +64,7 @@ def set_color(dag_id: str, body: DagColorUpdate):
 
 
 @app.get("/", response_class=HTMLResponse)
-def index(request: Request, session=None):
+def index(request: Request, user: GetUserDep):
     date_col = DagRun.logical_date
     date_attr = 'logical_date'
 
@@ -55,6 +72,7 @@ def index(request: Request, session=None):
         query = session.query(DagModel).filter(DagModel.is_paused == False)
         if hasattr(DagModel, 'is_active'):
             query = query.filter(DagModel.is_active == True)
+        query = query.filter(DagModel.dag_id.in_(_readable_dag_ids(user)))
         query = eager_load_dag_tags(query)
 
         dags = query.all()
