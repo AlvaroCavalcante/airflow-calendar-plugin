@@ -15,6 +15,7 @@ UTC = dt_timezone.utc
 
 IGNORED_DAGS = ["airflow_monitoring"]
 RUNS_COUNT = 5000
+MAX_EVENT_RANGE_DAYS = 45
 
 
 def parse_timedelta_schedule(schedule):
@@ -224,13 +225,16 @@ def _add_cron_events(events, dag, schedule, cron_start, cron_end, run_history,
                      avg_seconds, bg_color, task_count, history_data, dag_tz):
     start_utc = _make_aware(cron_start, UTC)
     cron_start_local = _make_naive(start_utc, dag_tz)
-    cron = croniter(schedule, cron_start_local)
+    # One second back so an occurrence exactly on the inclusive start is kept.
+    cron = croniter(schedule, cron_start_local - timedelta(seconds=1))
     for _ in range(RUNS_COUNT):
         event_local = cron.get_next(datetime)
         event_aware = _make_aware(event_local, dag_tz)
         event_time = _utc_naive(event_aware)
-        if event_time > cron_end:
+        if event_time >= cron_end:
             break
+        if event_time < cron_start:
+            continue
 
         current_iso = event_time.isoformat()
         status = run_history.get(current_iso, "no_run")
@@ -280,7 +284,7 @@ def _add_timedelta_events(events, dag, schedule, schedule_delta, recent_runs,
     current_event_time += schedule_delta
 
     rendered_count = 0
-    while current_event_time <= cron_end and rendered_count < RUNS_COUNT:
+    while current_event_time < cron_end and rendered_count < RUNS_COUNT:
         current_iso = _utc_naive(current_event_time).isoformat()
         status = run_history.get(current_iso, "no_run")
         events.append(_make_calendar_event(
@@ -292,11 +296,38 @@ def _add_timedelta_events(events, dag, schedule, schedule_delta, recent_runs,
         rendered_count += 1
 
 
-def build_calendar_events(session, dags, dagbag, date_col, date_attr):
+def _parse_utc(value):
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    if text.endswith(('Z', 'z')):
+        text = text[:-1] + '+00:00'
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+def parse_event_range(start, end, max_days=MAX_EVENT_RANGE_DAYS):
+    """Return an aware UTC window: start inclusive, end exclusive."""
+    start_dt = _parse_utc(start)
+    end_dt = _parse_utc(end)
+    if start_dt is None or end_dt is None or start_dt >= end_dt:
+        raise ValueError('Invalid date range')
+    if end_dt - start_dt > timedelta(days=max_days):
+        raise ValueError('Date range is too large')
+    return start_dt, end_dt
+
+
+def build_calendar_events(session, dags, dagbag, date_col, date_attr, start, end):
     events = []
-    now = timezone.utcnow()
-    start_search = now - timedelta(days=7)
-    end_search = now + timedelta(days=7)
+    start_search = start.astimezone(UTC)
+    end_search = end.astimezone(UTC)
 
     cron_start = _utc_naive(start_search)
     cron_end = _utc_naive(end_search)
@@ -312,7 +343,7 @@ def build_calendar_events(session, dags, dagbag, date_col, date_attr):
         dag_runs = session.query(DagRun).filter(
             DagRun.dag_id == dag.dag_id,
             date_col >= start_search,
-            date_col <= end_search,
+            date_col < end_search,
         ).all()
 
         run_history = {}
@@ -358,6 +389,30 @@ def build_calendar_events(session, dags, dagbag, date_col, date_attr):
                     continue
 
     return events
+
+
+def load_active_dags(session, dag_ids=None):
+    """Unpaused, active DAGs with tags eager-loaded.
+
+    dag_ids limits the query to DAGs the caller is allowed to see.
+    None means no extra restriction.
+    """
+    from airflow.models import DagModel
+    query = session.query(DagModel).filter(DagModel.is_paused == False)
+    if hasattr(DagModel, 'is_active'):
+        query = query.filter(DagModel.is_active == True)
+    if dag_ids is not None:
+        query = query.filter(DagModel.dag_id.in_(dag_ids))
+    return eager_load_dag_tags(query).all()
+
+
+def build_calendar_payload(session, dags, dagbag, date_col, date_attr, start, end):
+    events = build_calendar_events(
+        session, dags, dagbag, date_col, date_attr, start, end)
+    return {
+        'events': events,
+        'dag_catalog': build_dag_catalog(dags, events),
+    }
 
 
 def eager_load_dag_tags(query):

@@ -23,6 +23,9 @@
     var toggleLocked = false;
     var nameTimer = null;
     var ui = {};
+    var seenEventKeys = {};
+    var catalogEntries = [];
+    var loading = false;
 
     function emptyFilter() {
         return {
@@ -289,7 +292,7 @@
         if (!emptyEl) {
             return;
         }
-        var show = activeCount() > 0 && visibleCount === 0;
+        var show = !loading && activeCount() > 0 && visibleCount === 0;
         emptyEl.hidden = !show;
     }
 
@@ -297,7 +300,12 @@
         if (!ui.summary) {
             return;
         }
-        ui.summary.textContent = dagCountLabel(dagCount(events));
+        var count = dagCount(events);
+        var label = dagCountLabel(count);
+        if (loading) {
+            label = count ? label + ' · loading' : 'Loading…';
+        }
+        ui.summary.textContent = label;
     }
 
     function displayEvents(events) {
@@ -800,11 +808,72 @@
         closePanel();
     }
 
-    function prepare(events, catalog) {
-        allEvents = (events || []).map(cloneEvent);
-        indexCatalog(catalog);
+    function eventKey(event) {
+        var dagId = eventDagId(event);
+        var start = event && event.start ? String(event.start) : '';
+        if (!dagId && !start) {
+            return '';
+        }
+        return dagId + '@' + start;
+    }
+
+    function rememberCatalog(catalog) {
+        var known = {};
+        catalogEntries.forEach(function (entry) {
+            if (entry && entry.dag_id) {
+                known[entry.dag_id] = true;
+            }
+        });
+        var added = false;
+        (catalog || []).forEach(function (entry) {
+            if (!entry || !entry.dag_id || known[entry.dag_id]) {
+                return;
+            }
+            known[entry.dag_id] = true;
+            catalogEntries.push(entry);
+            added = true;
+        });
+        if (added) {
+            indexCatalog(catalogEntries);
+        }
+        return added;
+    }
+
+    function prepare() {
+        allEvents = [];
+        seenEventKeys = {};
+        catalogEntries = [];
+        loading = false;
+        indexCatalog([]);
         filter = loadFilter();
-        return displayEvents(matchingEvents());
+    }
+
+    function ingest(events, catalog) {
+        var added = rememberCatalog(catalog);
+        (events || []).forEach(function (event) {
+            var key = eventKey(event);
+            if (!key || seenEventKeys[key]) {
+                return;
+            }
+            seenEventKeys[key] = true;
+            allEvents.push(cloneEvent(event));
+            added = true;
+        });
+        if (!added) {
+            return;
+        }
+        applyToCalendar(boundCalendar);
+        if (panelOpen) {
+            refreshTagSuggestions();
+            refreshOwnerSuggestions();
+        }
+    }
+
+    function setLoading(value) {
+        loading = !!value;
+        var visible = matchingEvents();
+        updateSummary(visible);
+        updateEmptyState(visible.length);
     }
 
     function patchDagColor(dagId, color) {
@@ -845,6 +914,8 @@
     global.AirflowCalendarFilter = {
         prepare: prepare,
         init: init,
+        ingest: ingest,
+        setLoading: setLoading,
         togglePanel: togglePanel,
         buttonLabel: buttonLabel,
         patchDagColor: patchDagColor,
