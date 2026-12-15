@@ -18,6 +18,18 @@
 
     const COLOR_HEXES = PALETTE.map(function (entry) { return entry.color; });
 
+    // Airflow 3.1.0 stores the UI JWT here and removes the _token cookie.
+    function authHeaders(extra) {
+        const headers = Object.assign({}, extra);
+        try {
+            const token = global.localStorage && global.localStorage.getItem('token');
+            if (token) {
+                headers.Authorization = 'Bearer ' + token;
+            }
+        } catch (e) {}
+        return headers;
+    }
+
     function colorName(hex) {
         const entry = PALETTE.find(function (item) { return item.color === hex; });
         return entry ? entry.name : 'Custom';
@@ -141,7 +153,10 @@
         let pendingSave = null;
         let dropdown = null;
 
-        fetch(apiBase)
+        fetch(apiBase, {
+            credentials: 'same-origin',
+            headers: authHeaders({ Accept: 'application/json' }),
+        })
             .then(function (response) {
                 if (!response.ok) {
                     throw new Error('HTTP ' + response.status);
@@ -158,7 +173,8 @@
         function persistColor(dagId, color, signal) {
             return fetch(apiBase + '/' + encodeURIComponent(dagId), {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ color: color }),
                 signal: signal,
             }).then(function (response) {
@@ -221,6 +237,7 @@
 
     global.AirflowCalendarColors = {
         init: init,
+        authHeaders: authHeaders,
         PALETTE: COLOR_HEXES,
         DEFAULT_COLOR: DEFAULT_COLOR,
     };

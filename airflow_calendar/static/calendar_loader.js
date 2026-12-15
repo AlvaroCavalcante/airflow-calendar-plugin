@@ -516,10 +516,14 @@
             }
             var gap = gaps[index];
             setBusy(true, labelFor(gap, visible));
+            var headers = { Accept: 'application/json' };
+            if (global.AirflowCalendarColors && global.AirflowCalendarColors.authHeaders) {
+                headers = global.AirflowCalendarColors.authHeaders(headers);
+            }
             var options = {
                 credentials: 'same-origin',
                 cache: 'no-store',
-                headers: { Accept: 'application/json' },
+                headers: headers,
             };
             if (activeController.signal) {
                 options.signal = activeController.signal;

@@ -1,3 +1,4 @@
+import inspect
 import logging
 import os
 
@@ -11,7 +12,6 @@ from airflow.models import DagModel, DagRun
 from airflow.models.dagbag import DagBag
 from airflow.utils.session import create_session
 from airflow.api_fastapi.app import get_auth_manager
-from airflow.api_fastapi.core_api.security import GetUserDep, requires_access_dag
 
 from airflow_calendar.dag_colors import load_dag_colors, save_dag_color
 from airflow_calendar.static_assets import load_modal_styles
@@ -27,7 +27,7 @@ class DagColorUpdate(BaseModel):
 
 
 logger = logging.getLogger(__name__)
-ASSETS_VERSION = '0.11.1'
+ASSETS_VERSION = '0.11.3'
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -38,12 +38,97 @@ static_path = os.path.join(os.path.dirname(__file__), "static")
 app.mount("/static", StaticFiles(directory=static_path), name="static")
 
 
+def _jwt_cookie_name():
+    """Name of the cookie the Airflow 3 UI sets after login."""
+    try:
+        from airflow.api_fastapi.auth.managers.base_auth_manager import (
+            COOKIE_NAME_JWT_TOKEN,
+        )
+    except ImportError:
+        return "_token"
+    return COOKIE_NAME_JWT_TOKEN
+
+
+def _session_token(request: Request):
+    """Bearer header, or the UI session cookie.
+
+    Airflow 3.1.0 keeps the JWT in localStorage and the calendar page
+    sends it as Authorization. 3.1.1 and later send the ``_token`` cookie
+    on this same-origin request instead.
+    """
+    authorization = request.headers.get("authorization") or ""
+    scheme, _, value = authorization.partition(" ")
+    if scheme.lower() == "bearer" and value.strip():
+        return value.strip()
+
+    name = _jwt_cookie_name()
+    token = request.cookies.get(name)
+    if token:
+        return token
+
+    raw = request.headers.get("cookie") or ""
+    prefix = name + "="
+    for piece in raw.split(";"):
+        piece = piece.strip()
+        if piece.startswith(prefix):
+            token = piece[len(prefix):].strip().strip('"')
+            if token:
+                return token
+    return None
+
+
+async def get_current_user(request: Request):
+    token = _session_token(request)
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    try:
+        user = get_auth_manager().get_user_from_token(token)
+        if inspect.isawaitable(user):
+            user = await user
+        return user
+    except HTTPException:
+        raise
+    except Exception as exc:
+        _raise_for_token_error(exc)
+
+
+def _raise_for_token_error(exc):
+    try:
+        from jwt import ExpiredSignatureError, InvalidTokenError
+    except ImportError:
+        ExpiredSignatureError = ()
+        InvalidTokenError = ()
+
+    if ExpiredSignatureError and isinstance(exc, ExpiredSignatureError):
+        raise HTTPException(status_code=401, detail="Token Expired") from exc
+    if InvalidTokenError and isinstance(exc, InvalidTokenError):
+        raise HTTPException(status_code=403, detail="Invalid JWT token") from exc
+    raise exc
+
+
 def _readable_dag_ids(user) -> set[str]:
-    return get_auth_manager().get_authorized_dag_ids(user=user, method="GET")
+    manager = get_auth_manager()
+    getter = getattr(manager, "get_authorized_dag_ids", None)
+    if getter is None:
+        return set(manager.get_permitted_dag_ids(user=user, methods=["GET"]))
+    return set(getter(user=user, method="GET"))
+
+
+def _require_dag_edit(user, dag_id):
+    from airflow.api_fastapi.auth.managers.models.resource_details import DagDetails
+
+    allowed = get_auth_manager().is_authorized_dag(
+        method="PUT",
+        details=DagDetails(id=dag_id),
+        user=user,
+    )
+    if not allowed:
+        raise HTTPException(status_code=403, detail="Forbidden")
 
 
 @app.get("/api/colors")
-def get_colors(user: GetUserDep):
+def get_colors(user=Depends(get_current_user)):
     readable = _readable_dag_ids(user)
     return {
         dag_id: color
@@ -52,11 +137,9 @@ def get_colors(user: GetUserDep):
     }
 
 
-@app.put(
-    "/api/colors/{dag_id}",
-    dependencies=[Depends(requires_access_dag(method="PUT"))],
-)
-def set_color(dag_id: str, body: DagColorUpdate):
+@app.put("/api/colors/{dag_id}")
+def set_color(dag_id: str, body: DagColorUpdate, user=Depends(get_current_user)):
+    _require_dag_edit(user, dag_id)
     with create_session() as session:
         if session.get(DagModel, dag_id) is None:
             raise HTTPException(status_code=404, detail="DAG not found")
@@ -68,15 +151,19 @@ def set_color(dag_id: str, body: DagColorUpdate):
 
 
 @app.get("/api/events")
-def get_events(start: str, end: str, user: GetUserDep):
+def get_events(start: str, end: str, user=Depends(get_current_user)):
     try:
         start_dt, end_dt = parse_event_range(start, end)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    readable = _readable_dag_ids(user)
+    if not readable:
+        return {"events": [], "dag_catalog": []}
+
     try:
         with create_session() as session:
-            dags = load_active_dags(session, _readable_dag_ids(user))
+            dags = load_active_dags(session, readable)
             dagbag = DagBag()
             return build_calendar_payload(
                 session, dags, dagbag,
@@ -88,7 +175,10 @@ def get_events(start: str, end: str, user: GetUserDep):
 
 
 @app.get("/", response_class=HTMLResponse)
-def index(request: Request, _user: GetUserDep):
+def index(request: Request):
+    # The shell has no DAG data. On Airflow 3.1.0 the UI stores the JWT in
+    # localStorage and deletes the session cookie, so this iframe navigation
+    # cannot present a credential. The data routes still require one.
     try:
         template = templates.get_template("calendar_v3.html")
         html_content = template.render({
