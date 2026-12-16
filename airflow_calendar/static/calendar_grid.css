@@ -770,9 +770,18 @@ body.dark-mode .calendar-loading-bar {
     position: absolute;
     top: 0;
     bottom: 0;
+    z-index: 3;
     width: 0;
-    border-left: 1.5px dashed #5f6368;
+    border-left: 1.5px dashed #d93025;
+    pointer-events: none;
+}
+
+.calendar-slot-overflow {
+    position: absolute;
+    top: 0;
+    bottom: 0;
     z-index: 2;
+    background: rgba(217, 48, 37, 0.38);
     pointer-events: none;
 }
 
@@ -787,26 +796,32 @@ body.dark-mode .calendar-loading-bar {
     z-index: 1;
 }
 
-.calendar-slot-track {
-    display: flex;
-    gap: 2px;
-    min-width: 4px;
+.calendar-slot-meter {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
     height: calc(100% - 6px);
-    box-sizing: border-box;
     overflow: hidden;
     border-radius: 3px;
-    background: #fff;
+    background: #eceff1;
     box-shadow: inset 0 0 0 1px rgba(32, 33, 36, 0.08);
 }
 
-.calendar-slot-row.is-over .calendar-slot-track {
+.calendar-slot-track {
+    display: flex;
+    height: 100%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.calendar-slot-row.is-over .calendar-slot-meter {
     background: #fde8e6;
     box-shadow: inset 0 0 0 1.5px #d93025;
 }
 
 .calendar-slot-seg {
     box-sizing: border-box;
-    min-width: 3px;
+    min-width: 0;
     height: 100%;
     pointer-events: auto;
     cursor: help;
@@ -881,16 +896,16 @@ body.dark-mode .calendar-slot-panel-date {
     color: #e8eaed;
 }
 
-html[data-theme="dark"] .calendar-slot-track,
-html[data-color-mode="dark"] .calendar-slot-track,
-body.dark-mode .calendar-slot-track {
+html[data-theme="dark"] .calendar-slot-meter,
+html[data-color-mode="dark"] .calendar-slot-meter,
+body.dark-mode .calendar-slot-meter {
     background: #1e293b;
     box-shadow: inset 0 0 0 1px rgba(248, 250, 252, 0.12);
 }
 
-html[data-theme="dark"] .calendar-slot-row.is-over .calendar-slot-track,
-html[data-color-mode="dark"] .calendar-slot-row.is-over .calendar-slot-track,
-body.dark-mode .calendar-slot-row.is-over .calendar-slot-track {
+html[data-theme="dark"] .calendar-slot-row.is-over .calendar-slot-meter,
+html[data-color-mode="dark"] .calendar-slot-row.is-over .calendar-slot-meter,
+body.dark-mode .calendar-slot-row.is-over .calendar-slot-meter {
     background: #3b1212;
     box-shadow: inset 0 0 0 1.5px #f28b82;
 }
@@ -898,7 +913,7 @@ body.dark-mode .calendar-slot-row.is-over .calendar-slot-track {
 html[data-theme="dark"] .calendar-slot-line,
 html[data-color-mode="dark"] .calendar-slot-line,
 body.dark-mode .calendar-slot-line {
-    border-left-color: #cbd5e1;
+    border-left-color: #f28b82;
 }
 
 html[data-theme="dark"] .calendar-slot-count,

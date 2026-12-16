@@ -686,7 +686,7 @@
         var over = current && current.slots !== null && current.peak > current.slots;
         select.classList.toggle('is-over', !!over);
         var ratio = current ? ratioLabel(current.peak, current.slots) : '';
-        select.title = 'Today\'s busiest quarter uses ' + ratio + ' slots. Each bar compares that quarter with today\'s peak.';
+        select.title = 'The bar is filled against the pool size. ' + ratio + ' is today\'s busiest quarter.';
         select.addEventListener('change', function () {
             var name = select.value;
             if (!name || (pinnedPool === name && selectedPool === name)) {
@@ -755,6 +755,22 @@
         return merged;
     }
 
+    function mergeColors(parts) {
+        var byColor = {};
+        var order = [];
+        (parts || []).forEach(function (part) {
+            var color = part.color || DEFAULT_COLOR;
+            if (!byColor[color]) {
+                byColor[color] = { color: color, slots: 0 };
+                order.push(color);
+            }
+            byColor[color].slots += part.slots;
+        });
+        return order.map(function (color) {
+            return byColor[color];
+        });
+    }
+
     function paintToday(root, column, rows, scale, capacity, zone, step, minMinutes) {
         clearRails(root);
         if (!alignPanel(root)) {
@@ -795,14 +811,6 @@
         );
 
         rows = coalesceRows(rows, step);
-        var countGutter = 28;
-        if (capacity > 0 && scale > capacity && viewEl) {
-            var line = document.createElement('div');
-            line.className = 'calendar-slot-line';
-            var inner = Math.max(0, viewEl.clientWidth - 16 - countGutter);
-            line.style.left = (8 + inner * (capacity / scale)) + 'px';
-            canvasEl.appendChild(line);
-        }
 
         rows.forEach(function (row) {
             var top = ((row.minute - minMinutes) / step) * height;
@@ -814,6 +822,8 @@
             box.style.top = top + 'px';
             box.style.height = Math.max(height * (row.span || 1), 4) + 'px';
 
+            var meter = document.createElement('div');
+            meter.className = 'calendar-slot-meter';
             var track = document.createElement('div');
             track.className = 'calendar-slot-track';
             var used = scale > 0 ? row.total / scale : 1;
@@ -822,7 +832,7 @@
             } else if (used > 1) {
                 used = 1;
             }
-            track.style.flex = '0 0 calc((100% - ' + countGutter + 'px) * ' + used + ')';
+            track.style.width = (used * 100) + '%';
             var clock = clockLabel(
                 zonedFromMinutes(
                     column.parts.year, column.parts.month, column.parts.day,
@@ -832,14 +842,37 @@
             );
             box.title = rowSummary(clock, row.total, capacity, row.parts);
             track.title = box.title;
-            row.parts.forEach(function (part) {
+            mergeColors(row.parts).forEach(function (part) {
                 var seg = document.createElement('span');
                 seg.className = 'calendar-slot-seg';
                 seg.style.flex = part.slots + ' 1 0';
                 seg.style.backgroundColor = part.color;
                 track.appendChild(seg);
             });
-            box.appendChild(track);
+            meter.appendChild(track);
+            if (capacity > 0 && row.total > capacity && scale > 0) {
+                var capAt = capacity / scale;
+                if (capAt < 0) {
+                    capAt = 0;
+                } else if (capAt > 1) {
+                    capAt = 1;
+                }
+                var past = used - capAt;
+                if (past < 0) {
+                    past = 0;
+                }
+                var wash = document.createElement('div');
+                wash.className = 'calendar-slot-overflow';
+                wash.style.left = (capAt * 100) + '%';
+                wash.style.width = (past * 100) + '%';
+                var mark = document.createElement('div');
+                mark.className = 'calendar-slot-line';
+                mark.style.left = (capAt * 100) + '%';
+                mark.title = capacity + ' slots';
+                meter.appendChild(wash);
+                meter.appendChild(mark);
+            }
+            box.appendChild(meter);
 
             var count = document.createElement('span');
             count.className = 'calendar-slot-count';
@@ -940,9 +973,9 @@
         });
         var capacity = selected ? selected.slots : null;
         var peak = selected ? selected.peak : 0;
-        // Full width is today's busiest quarter. The chip keeps peak / pool size,
-        // so a pool of 128 does not shrink the bars into a hairline.
-        var scale = Math.max(peak, 1);
+        // Full width is the pool size. 19 of 128 fills about 19/128 of the bar.
+        // When the hour exceeds the pool, the scale grows so the overflow stays visible.
+        var scale = capacity > 0 ? Math.max(peak, capacity) : Math.max(peak, 1);
         var rowsByDate = (result.rowsByPool && result.rowsByPool[selectedPool]) || {};
         var painted = paintToday(
             root,
