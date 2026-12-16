@@ -1,4 +1,5 @@
 from airflow_calendar.dag_colors import get_dag_color, load_dag_colors
+from airflow_calendar.pool_slots import build_slot_forecast
 import re
 import hashlib
 from datetime import datetime, timedelta, timezone as dt_timezone
@@ -87,12 +88,36 @@ def get_schedule_info(dag):
     return schedule
 
 
-def get_dag_task_count(session, dagbag, dag):
-    ser_dag = SerializedDagModel.get(dag.dag_id, session=session)
-    if ser_dag:
-        return len(ser_dag.dag.tasks)
-    loaded_dag = dagbag.get_dag(dag.dag_id)
-    return len(loaded_dag.tasks) if loaded_dag else 0
+def _loaded_dag(session, dagbag, dag_id, cache):
+    """Serialized DAG, or the DagBag copy when serialization is missing.
+
+    ``cache`` is request-local so task count, timezone and pool walk share
+    one load.
+    """
+    if cache is not None and dag_id in cache:
+        return cache[dag_id]
+
+    loaded = None
+    try:
+        serialized = SerializedDagModel.get(dag_id, session=session)
+        if serialized is not None:
+            loaded = getattr(serialized, 'dag', None)
+    except Exception:
+        loaded = None
+    if loaded is None and dagbag is not None:
+        try:
+            loaded = dagbag.get_dag(dag_id)
+        except Exception:
+            loaded = None
+    if cache is not None:
+        cache[dag_id] = loaded
+    return loaded
+
+
+def get_dag_task_count(session, dagbag, dag, cache=None):
+    loaded = _loaded_dag(session, dagbag, dag.dag_id, cache)
+    tasks = getattr(loaded, 'tasks', None) if loaded is not None else None
+    return len(tasks) if tasks else 0
 
 
 def _format_duration(avg_seconds):
@@ -162,21 +187,7 @@ def _utc_iso_z(dt):
     return naive.isoformat() + 'Z'
 
 
-def _resolve_dag_timezone(session, dagbag, dag):
-    candidates = [getattr(dag, 'timezone', None)]
-    try:
-        ser_dag = SerializedDagModel.get(dag.dag_id, session=session)
-        if ser_dag:
-            candidates.append(getattr(ser_dag.dag, 'timezone', None))
-    except Exception:
-        pass
-    try:
-        loaded_dag = dagbag.get_dag(dag.dag_id) if dagbag else None
-        if loaded_dag:
-            candidates.append(getattr(loaded_dag, 'timezone', None))
-    except Exception:
-        pass
-
+def _first_timezone(candidates):
     for tz in candidates:
         if tz is None:
             continue
@@ -184,6 +195,27 @@ def _resolve_dag_timezone(session, dagbag, dag):
             return _coerce_tz(tz)
         except Exception:
             continue
+    return None
+
+
+def _resolve_dag_timezone(session, dagbag, dag, cache=None):
+    candidates = [getattr(dag, 'timezone', None)]
+    loaded = _loaded_dag(session, dagbag, dag.dag_id, cache)
+    if loaded is not None:
+        candidates.append(getattr(loaded, 'timezone', None))
+    resolved = _first_timezone(candidates)
+    if resolved is not None:
+        return resolved
+    if dagbag is None:
+        return UTC
+    try:
+        extra = dagbag.get_dag(dag.dag_id)
+    except Exception:
+        extra = None
+    if extra is not None:
+        resolved = _first_timezone([getattr(extra, 'timezone', None)])
+        if resolved is not None:
+            return resolved
     return UTC
 
 
@@ -324,8 +356,11 @@ def parse_event_range(start, end, max_days=MAX_EVENT_RANGE_DAYS):
     return start_dt, end_dt
 
 
-def build_calendar_events(session, dags, dagbag, date_col, date_attr, start, end):
+def build_calendar_events(session, dags, dagbag, date_col, date_attr, start, end,
+                          dag_cache=None, success_runs=None):
     events = []
+    if dag_cache is None:
+        dag_cache = {}
     start_search = start.astimezone(UTC)
     end_search = end.astimezone(UTC)
 
@@ -337,7 +372,7 @@ def build_calendar_events(session, dags, dagbag, date_col, date_attr, start, end
         if dag.dag_id in IGNORED_DAGS:
             continue
 
-        task_count = get_dag_task_count(session, dagbag, dag)
+        task_count = get_dag_task_count(session, dagbag, dag, dag_cache)
         schedule = get_schedule_info(dag)
 
         dag_runs = session.query(DagRun).filter(
@@ -365,10 +400,16 @@ def build_calendar_events(session, dags, dagbag, date_col, date_attr, start, end
         avg_seconds = get_avg_execution_time(recent_success_runs)
         history_data = _build_history_data(recent_runs, date_attr)
         bg_color = get_dag_color(dag.dag_id, dag_colors)
+        if success_runs is not None:
+            success_runs[dag.dag_id] = [
+                run.run_id
+                for run in recent_success_runs
+                if getattr(run, 'run_id', None)
+            ]
 
         if schedule and isinstance(schedule, str) and croniter.is_valid(schedule):
             try:
-                dag_tz = _resolve_dag_timezone(session, dagbag, dag)
+                dag_tz = _resolve_dag_timezone(session, dagbag, dag, dag_cache)
                 _add_cron_events(
                     events, dag, schedule, cron_start, cron_end,
                     run_history, avg_seconds, bg_color,
@@ -407,11 +448,18 @@ def load_active_dags(session, dag_ids=None):
 
 
 def build_calendar_payload(session, dags, dagbag, date_col, date_attr, start, end):
+    dag_cache = {}
+    success_runs = {}
     events = build_calendar_events(
-        session, dags, dagbag, date_col, date_attr, start, end)
+        session, dags, dagbag, date_col, date_attr, start, end,
+        dag_cache=dag_cache, success_runs=success_runs)
+    pools, slot_usage = build_slot_forecast(
+        session, events, dag_cache, success_runs)
     return {
         'events': events,
         'dag_catalog': build_dag_catalog(dags, events),
+        'pools': pools,
+        'slot_usage': slot_usage,
     }
 
 

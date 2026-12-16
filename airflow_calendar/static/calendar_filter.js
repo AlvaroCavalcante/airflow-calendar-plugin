@@ -876,12 +876,20 @@
         updateEmptyState(visible.length);
     }
 
+    function visibleEvents() {
+        return matchingEvents().map(cloneEvent);
+    }
+
     function patchDagColor(dagId, color) {
         allEvents.forEach(function (event) {
             if (eventDagId(event) === dagId) {
                 event.backgroundColor = color;
             }
         });
+        if (global.AirflowCalendarSlots &&
+                typeof global.AirflowCalendarSlots.refresh === 'function') {
+            global.AirflowCalendarSlots.refresh();
+        }
     }
 
     function init(calendar) {
@@ -915,6 +923,7 @@
         prepare: prepare,
         init: init,
         ingest: ingest,
+        visibleEvents: visibleEvents,
         setLoading: setLoading,
         togglePanel: togglePanel,
         buttonLabel: buttonLabel,
