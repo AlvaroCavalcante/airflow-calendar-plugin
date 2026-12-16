@@ -118,7 +118,7 @@ def _coerce_tz(tz):
 
 def _make_aware(dt, tz):
     if dt is None:
-        return None
+        raise TypeError('datetime is required')
     if getattr(dt, 'tzinfo', None) is not None:
         return dt
     tz = _coerce_tz(tz)
@@ -133,7 +133,7 @@ def _make_aware(dt, tz):
 
 def _make_naive(dt, tz):
     if dt is None:
-        return None
+        raise TypeError('datetime is required')
     if getattr(dt, 'tzinfo', None) is None:
         dt = dt.replace(tzinfo=UTC)
     local = dt.astimezone(_coerce_tz(tz))
@@ -146,7 +146,7 @@ def _make_naive(dt, tz):
 def _utc_naive(dt):
     """Normalize any datetime to a naive UTC wall-clock (no microseconds)."""
     if dt is None:
-        return None
+        raise TypeError('datetime is required')
     if getattr(dt, 'tzinfo', None) is None:
         utc_dt = dt.replace(tzinfo=UTC)
     else:

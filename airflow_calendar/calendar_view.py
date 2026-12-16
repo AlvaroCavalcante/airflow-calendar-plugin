@@ -1,5 +1,6 @@
 import logging
 import os
+from typing import TYPE_CHECKING, Any
 
 try:
     from flask import current_app, jsonify, redirect, request, send_from_directory, url_for
@@ -19,6 +20,25 @@ try:
     _AF2_AVAILABLE = True
 except ImportError:
     _AF2_AVAILABLE = False
+
+# Pyright treats names assigned only in the try above as possibly unbound
+# inside methods. This block is skipped at runtime and rebinds those names
+# for the type checker. Keep it identical to the try imports.
+if TYPE_CHECKING:
+    from flask import current_app, jsonify, redirect, request, send_from_directory, url_for
+    from flask_appbuilder import BaseView, expose
+    from flask_login import current_user
+    from airflow.www.app import csrf
+    from airflow.models import DagModel, DagRun
+    from airflow.models.dagbag import DagBag
+    from airflow.utils.session import provide_session
+    from airflow_calendar.dag_colors import load_dag_colors, save_dag_color
+    from airflow_calendar.static_assets import load_modal_styles
+    from airflow_calendar.utils import (
+        build_calendar_payload,
+        load_active_dags,
+        parse_event_range,
+    )
 
 
 logger = logging.getLogger(__name__)
@@ -118,7 +138,7 @@ if _AF2_AVAILABLE:
 
         @expose("/api/colors/<dag_id>", methods=["PUT", "POST"])
         @provide_session
-        def set_color(self, dag_id, session=None):
+        def set_color(self, dag_id, session: Any = None):
             denied = _anonymous_response(api=True)
             if denied is not None:
                 return denied
