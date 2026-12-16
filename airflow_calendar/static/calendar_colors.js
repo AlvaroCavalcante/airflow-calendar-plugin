@@ -171,10 +171,14 @@
             });
 
         function persistColor(dagId, color, signal) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (global.csrfToken) {
+                headers['X-CSRFToken'] = global.csrfToken;
+            }
             return fetch(apiBase + '/' + encodeURIComponent(dagId), {
                 method: 'PUT',
                 credentials: 'same-origin',
-                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                headers: authHeaders(headers),
                 body: JSON.stringify({ color: color }),
                 signal: signal,
             }).then(function (response) {
