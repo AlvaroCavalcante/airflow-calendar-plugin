@@ -27,7 +27,7 @@ class DagColorUpdate(BaseModel):
 
 
 logger = logging.getLogger(__name__)
-ASSETS_VERSION = '0.13.6'
+ASSETS_VERSION = '0.13.7'
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 

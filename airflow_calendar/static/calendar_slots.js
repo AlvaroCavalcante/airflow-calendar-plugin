@@ -19,6 +19,8 @@
     var chipSig = '';
     var scheduled = false;
     var layoutRetries = 0;
+    var sizeObserver = null;
+    var observedScroller = null;
     var panelMode = '';
     var boundScroller = null;
     var clockFormat = null;
@@ -613,6 +615,26 @@
         return barEl;
     }
 
+    function watchCalendarBox(root) {
+        if (!root || typeof ResizeObserver !== 'function') {
+            return;
+        }
+        if (!sizeObserver) {
+            sizeObserver = new ResizeObserver(function () {
+                scheduleRefresh();
+            });
+            sizeObserver.observe(root);
+        }
+        var scroller = timeScroller(root);
+        if (scroller && scroller !== observedScroller) {
+            if (observedScroller) {
+                sizeObserver.unobserve(observedScroller);
+            }
+            sizeObserver.observe(scroller);
+            observedScroller = scroller;
+        }
+    }
+
     function alignPanel(root) {
         var scroller = timeScroller(root);
         var container = document.getElementById('calendar-container');
@@ -914,6 +936,7 @@
         if (!root) {
             return;
         }
+        watchCalendarBox(root);
         clearRails(root);
         var type = viewType();
         var timeGrid = !!TIME_VIEWS[type];
@@ -1055,6 +1078,9 @@
             calendar.on('eventsSet', scheduleRefresh);
         }
         window.addEventListener('resize', scheduleRefresh);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', scheduleRefresh);
+        }
         scheduleRefresh();
     }
 
