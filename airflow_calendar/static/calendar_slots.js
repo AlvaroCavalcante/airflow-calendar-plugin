@@ -675,8 +675,10 @@
         var current = null;
         menu.forEach(function (pool) {
             var option = document.createElement('option');
+            var optionOver = pool.slots !== null && pool.peak > pool.slots;
             option.value = pool.name;
             option.textContent = pool.name + '  ·  ' + ratioLabel(pool.peak, pool.slots);
+            option.classList.toggle('is-over', optionOver);
             if (pool.name === selectedPool) {
                 option.selected = true;
                 current = pool;

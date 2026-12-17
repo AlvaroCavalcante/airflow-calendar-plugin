@@ -766,6 +766,15 @@ body.dark-mode .calendar-loading-bar {
     color: #a50e0e;
 }
 
+.calendar-slot-pool option {
+    color: #202124;
+    background: #fff;
+}
+
+.calendar-slot-pool option.is-over {
+    color: #a50e0e;
+}
+
 .calendar-slot-line {
     position: absolute;
     top: 0;
@@ -880,6 +889,16 @@ body.dark-mode .calendar-slot-pool {
     color: #e2e8f0;
 }
 
+html[data-theme="dark"] .calendar-slot-pool option,
+html[data-color-mode="dark"] .calendar-slot-pool option,
+body.dark-mode .calendar-slot-pool option {
+    color: #e2e8f0;
+    background: #1e293b;
+}
+
+html[data-theme="dark"] .calendar-slot-pool option.is-over,
+html[data-color-mode="dark"] .calendar-slot-pool option.is-over,
+body.dark-mode .calendar-slot-pool option.is-over,
 html[data-theme="dark"] .calendar-slot-pool.is-over,
 html[data-color-mode="dark"] .calendar-slot-pool.is-over,
 body.dark-mode .calendar-slot-pool.is-over,
