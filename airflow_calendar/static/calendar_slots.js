@@ -710,12 +710,33 @@
         }
     }
 
-    function slotHeight(root) {
-        var slot = root.querySelector('.fc-timegrid-slot-lane');
-        if (!slot) {
-            return 0;
+    function slotOffsets(root) {
+        var lanes = root.querySelectorAll('.fc-timegrid-slot-lane');
+        var tops = [];
+        var pitch = 0;
+        if (!lanes.length) {
+            return { tops: tops, pitch: 0 };
         }
-        return slot.getBoundingClientRect().height;
+        var origin = lanes[0].getBoundingClientRect().top;
+        var index;
+        for (index = 0; index < lanes.length; index++) {
+            tops.push(lanes[index].getBoundingClientRect().top - origin);
+        }
+        if (tops.length > 1) {
+            pitch = tops[1] - tops[0];
+        } else {
+            pitch = lanes[0].getBoundingClientRect().height;
+        }
+        return { tops: tops, pitch: pitch };
+    }
+
+    function lineTop(offsets, index) {
+        if (index >= 0 && index < offsets.tops.length) {
+            return offsets.tops[index];
+        }
+        var lastIndex = offsets.tops.length - 1;
+        var last = lastIndex >= 0 ? offsets.tops[lastIndex] : 0;
+        return last + (index - lastIndex) * (offsets.pitch || 0);
     }
 
     function clockLabel(ms, timeZone) {
@@ -731,28 +752,6 @@
             lines.push(part.dagId + ' · ' + part.slots + ' ' + noun);
         });
         return lines.join('\n');
-    }
-
-    function coalesceRows(rows, step) {
-        var merged = [];
-        (rows || []).forEach(function (row) {
-            var sig = row.parts.map(function (part) {
-                return part.dagId + ':' + part.slots + ':' + part.color;
-            }).join('|');
-            var prev = merged[merged.length - 1];
-            if (prev && prev.sig === sig && prev.minute + prev.span * step === row.minute) {
-                prev.span += 1;
-                return;
-            }
-            merged.push({
-                minute: row.minute,
-                span: 1,
-                sig: sig,
-                parts: row.parts,
-                total: row.total,
-            });
-        });
-        return merged;
     }
 
     function mergeColors(parts) {
@@ -771,13 +770,35 @@
         });
     }
 
-    function paintToday(root, column, rows, scale, capacity, zone, step, minMinutes) {
+    function paintGrid(root, step, minMinutes, maxMinutes) {
+        var offsets = slotOffsets(root);
+        if (!canvasEl || offsets.pitch <= 0 || step <= 0) {
+            return offsets;
+        }
+        var grid = document.createElement('div');
+        grid.className = 'calendar-slot-grid';
+        grid.setAttribute('aria-hidden', 'true');
+        var minute;
+        for (minute = minMinutes; minute < maxMinutes; minute += step) {
+            var line = document.createElement('div');
+            line.className = 'calendar-slot-gridline';
+            if (minute % 30 === 0) {
+                line.classList.add('is-half');
+            }
+            var index = Math.round((minute - minMinutes) / step);
+            line.style.top = lineTop(offsets, index) + 'px';
+            grid.appendChild(line);
+        }
+        canvasEl.appendChild(grid);
+        return offsets;
+    }
+
+    function paintToday(root, column, rows, scale, capacity, zone, step, minMinutes, maxMinutes) {
         clearRails(root);
         if (!alignPanel(root)) {
             return false;
         }
-        var height = slotHeight(root);
-        if (height <= 0 || !canvasEl) {
+        if (!canvasEl || slotOffsets(root).pitch <= 0) {
             return false;
         }
         canvasEl.textContent = '';
@@ -785,6 +806,7 @@
             dateEl.textContent = todayLabel(zone);
         }
         var inView = !!(column && column.parts);
+        var offsets = inView ? paintGrid(root, step, minMinutes, maxMinutes) : null;
         if (!inView || !rows || !rows.length) {
             if (emptyEl) {
                 emptyEl.hidden = false;
@@ -810,17 +832,16 @@
             selectedPool + ' today, peak ' + capacityText + ' slots'
         );
 
-        rows = coalesceRows(rows, step);
-
         rows.forEach(function (row) {
-            var top = ((row.minute - minMinutes) / step) * height;
+            var index = Math.round((row.minute - minMinutes) / step);
+            var top = lineTop(offsets, index);
             var box = document.createElement('div');
             box.className = 'calendar-slot-row';
             if (capacity !== null && row.total > capacity) {
                 box.classList.add('is-over');
             }
             box.style.top = top + 'px';
-            box.style.height = Math.max(height * (row.span || 1), 4) + 'px';
+            box.style.height = Math.max(lineTop(offsets, index + 1) - top, 4) + 'px';
 
             var meter = document.createElement('div');
             meter.className = 'calendar-slot-meter';
@@ -962,6 +983,9 @@
                 canvasEl.textContent = '';
             }
             alignPanel(root);
+            if (todayColumn) {
+                paintGrid(root, step, minMinutes, maxMinutes);
+            }
             layoutRetries = 0;
             return;
         }
@@ -985,7 +1009,8 @@
             capacity,
             zone,
             step,
-            minMinutes
+            minMinutes,
+            maxMinutes
         );
         if (!painted && layoutRetries < 4) {
             layoutRetries += 1;
