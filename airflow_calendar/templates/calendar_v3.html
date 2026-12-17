@@ -140,6 +140,8 @@
     <script src="{{ static_base }}/calendar_timezone.js?v={{ assets_version }}"></script>
     <script src="{{ static_base }}/calendar_groups.js?v={{ assets_version }}"></script>
     <script src="{{ static_base }}/calendar_filter.js?v={{ assets_version }}"></script>
+    <script src="{{ static_base }}/calendar_slots.js?v={{ assets_version }}"></script>
+    <script src="{{ static_base }}/calendar_loader.js?v={{ assets_version }}"></script>
 
     <script>
         function syncAirflowTheme() {
@@ -187,7 +189,7 @@
 
             var colorPicker;
             var calendarEl = document.getElementById('calendar');
-            var calendarEvents = AirflowCalendarFilter.prepare({{ events | tojson }}, {{ dag_catalog | tojson }});
+            AirflowCalendarFilter.prepare();
             var calendar = new FullCalendar.Calendar(calendarEl, {
                 initialView: 'timeGridWeek',
                 timeZone: AirflowCalendarTimezone.initial(),
@@ -211,7 +213,7 @@
                     right: 'dayGridMonth,timeGridWeek,timeGridDay'
                 },
                 nowIndicator: true,
-                events: calendarEvents,
+                events: [],
                 slotDuration: '00:15:00',
                 eventDisplay: 'block',
 
@@ -320,6 +322,8 @@
             calendar.render();
             AirflowCalendarTimezone.init(calendar);
             AirflowCalendarFilter.init(calendar);
+            AirflowCalendarSlots.init(calendar);
+            AirflowCalendarLoader.start(calendar, '{{ events_api_base }}');
             colorPicker = AirflowCalendarColors.init(calendar, '{{ colors_api_base }}');
         });
     </script>
