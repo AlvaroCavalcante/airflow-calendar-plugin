@@ -641,3 +641,328 @@ body.dark-mode .calendar-loading-bar {
         animation: none;
     }
 }
+
+/* ── Today slot column, beside the calendar ── */
+#calendar-container.calendar-with-slots {
+    display: flex;
+    align-items: stretch;
+}
+
+#calendar-container.calendar-with-slots #calendar {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.calendar-slot-panel {
+    position: relative;
+    flex: 0 0 176px;
+    width: 176px;
+    margin-left: 8px;
+    border-left: 1px solid #e6e8eb;
+    background: #fff;
+    overflow: hidden;
+}
+
+.calendar-slot-panel[hidden] {
+    display: none !important;
+}
+
+.calendar-slot-panel-head {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
+    padding: 0 10px 8px;
+    background: #fff;
+}
+
+.calendar-slot-panel-kicker {
+    display: inline;
+    margin-right: 6px;
+    color: #5f6368;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    text-transform: uppercase;
+}
+
+.calendar-slot-panel-date {
+    display: inline;
+    color: #202124;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.calendar-slot-panel-view {
+    position: absolute;
+    left: 0;
+    right: 0;
+    overflow: hidden;
+}
+
+.calendar-slot-panel-canvas {
+    position: relative;
+    width: 100%;
+}
+
+.calendar-slot-panel-empty {
+    position: absolute;
+    top: 12px;
+    right: 10px;
+    left: 10px;
+    color: #5f6368;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.calendar-slot-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    margin: 6px 0 0;
+}
+
+.calendar-slot-label {
+    display: none;
+}
+
+.calendar-slot-bar[hidden] {
+    display: none !important;
+}
+
+.calendar-slot-label {
+    margin-right: 2px;
+    color: #5f6368;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.calendar-slot-pool {
+    display: block;
+    width: 100%;
+    height: 30px;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 6px;
+    border: 1px solid #dadce0;
+    border-radius: 4px;
+    background: #fff;
+    color: #202124;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.calendar-slot-pool.is-over {
+    border-color: #d93025;
+    color: #a50e0e;
+}
+
+.calendar-slot-pool option {
+    color: #202124;
+    background: #fff;
+}
+
+.calendar-slot-pool option.is-over {
+    color: #a50e0e;
+}
+
+.calendar-slot-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 3;
+    width: 0;
+    border-left: 1.5px dashed #d93025;
+    pointer-events: none;
+}
+
+.calendar-slot-overflow {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 2;
+    background: rgba(217, 48, 37, 0.38);
+    pointer-events: none;
+}
+
+.calendar-slot-grid {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.calendar-slot-gridline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+    border-top: 1px dotted #ddd;
+}
+
+.calendar-slot-gridline.is-half {
+    border-top-style: solid;
+}
+
+.calendar-slot-row {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    z-index: 1;
+}
+
+.calendar-slot-meter {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 16px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: #eceff1;
+    box-shadow: inset 0 0 0 1px rgba(32, 33, 36, 0.08);
+}
+
+.calendar-slot-track {
+    display: flex;
+    height: 100%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.calendar-slot-row.is-over .calendar-slot-meter {
+    background: #fde8e6;
+    box-shadow: inset 0 0 0 1.5px #d93025;
+}
+
+.calendar-slot-seg {
+    box-sizing: border-box;
+    min-width: 0;
+    height: 100%;
+    pointer-events: auto;
+    cursor: help;
+}
+
+.calendar-slot-count {
+    display: block;
+    flex: 0 0 22px;
+    margin-left: auto;
+    color: #202124;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    line-height: 1;
+    text-align: right;
+}
+
+.calendar-slot-row.is-over .calendar-slot-count {
+    color: #a50e0e;
+    font-weight: 700;
+}
+
+html[data-theme="dark"] .calendar-slot-label,
+html[data-color-mode="dark"] .calendar-slot-label,
+body.dark-mode .calendar-slot-label,
+html[data-theme="dark"] .calendar-slot-pool-ratio,
+html[data-color-mode="dark"] .calendar-slot-pool-ratio,
+body.dark-mode .calendar-slot-pool-ratio {
+    color: #cbd5e1;
+}
+
+html[data-theme="dark"] .calendar-slot-pool,
+html[data-color-mode="dark"] .calendar-slot-pool,
+body.dark-mode .calendar-slot-pool {
+    background: #1e293b;
+    border-color: #475569;
+    color: #e2e8f0;
+}
+
+html[data-theme="dark"] .calendar-slot-pool option,
+html[data-color-mode="dark"] .calendar-slot-pool option,
+body.dark-mode .calendar-slot-pool option {
+    color: #e2e8f0;
+    background: #1e293b;
+}
+
+html[data-theme="dark"] .calendar-slot-pool option.is-over,
+html[data-color-mode="dark"] .calendar-slot-pool option.is-over,
+body.dark-mode .calendar-slot-pool option.is-over,
+html[data-theme="dark"] .calendar-slot-pool.is-over,
+html[data-color-mode="dark"] .calendar-slot-pool.is-over,
+body.dark-mode .calendar-slot-pool.is-over,
+html[data-theme="dark"] .calendar-slot-row.is-over .calendar-slot-count,
+html[data-color-mode="dark"] .calendar-slot-row.is-over .calendar-slot-count,
+body.dark-mode .calendar-slot-row.is-over .calendar-slot-count {
+    color: #fecaca;
+    border-color: #f28b82;
+}
+
+html[data-theme="dark"] .calendar-slot-panel,
+html[data-color-mode="dark"] .calendar-slot-panel,
+body.dark-mode .calendar-slot-panel,
+html[data-theme="dark"] .calendar-slot-panel-head,
+html[data-color-mode="dark"] .calendar-slot-panel-head,
+body.dark-mode .calendar-slot-panel-head {
+    background: #0f172a;
+    border-left-color: #334155;
+}
+
+html[data-theme="dark"] .calendar-slot-panel-kicker,
+html[data-color-mode="dark"] .calendar-slot-panel-kicker,
+body.dark-mode .calendar-slot-panel-kicker,
+html[data-theme="dark"] .calendar-slot-panel-empty,
+html[data-color-mode="dark"] .calendar-slot-panel-empty,
+body.dark-mode .calendar-slot-panel-empty {
+    color: #cbd5e1;
+}
+
+html[data-theme="dark"] .calendar-slot-panel-date,
+html[data-color-mode="dark"] .calendar-slot-panel-date,
+body.dark-mode .calendar-slot-panel-date {
+    color: #e8eaed;
+}
+
+html[data-theme="dark"] .calendar-slot-meter,
+html[data-color-mode="dark"] .calendar-slot-meter,
+body.dark-mode .calendar-slot-meter {
+    background: #1e293b;
+    box-shadow: inset 0 0 0 1px rgba(248, 250, 252, 0.12);
+}
+
+html[data-theme="dark"] .calendar-slot-row.is-over .calendar-slot-meter,
+html[data-color-mode="dark"] .calendar-slot-row.is-over .calendar-slot-meter,
+body.dark-mode .calendar-slot-row.is-over .calendar-slot-meter {
+    background: #3b1212;
+    box-shadow: inset 0 0 0 1.5px #f28b82;
+}
+
+html[data-theme="dark"] .calendar-slot-gridline,
+html[data-color-mode="dark"] .calendar-slot-gridline,
+body.dark-mode .calendar-slot-gridline {
+    border-top-color: #334155;
+}
+
+html[data-theme="dark"] .calendar-slot-line,
+html[data-color-mode="dark"] .calendar-slot-line,
+body.dark-mode .calendar-slot-line {
+    border-left-color: #f28b82;
+}
+
+html[data-theme="dark"] .calendar-slot-count,
+html[data-color-mode="dark"] .calendar-slot-count,
+body.dark-mode .calendar-slot-count {
+    color: #e8eaed;
+}

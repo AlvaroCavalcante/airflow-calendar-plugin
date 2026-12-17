@@ -125,6 +125,7 @@
   <script src="{{ static_base }}/calendar_timezone.js?v={{ assets_version }}"></script>
   <script src="{{ static_base }}/calendar_groups.js?v={{ assets_version }}"></script>
   <script src="{{ static_base }}/calendar_filter.js?v={{ assets_version }}"></script>
+  <script src="{{ static_base }}/calendar_slots.js?v={{ assets_version }}"></script>
   <script src="{{ static_base }}/calendar_loader.js?v={{ assets_version }}"></script>
   <script>
     function syncAf2ModalTheme() {
@@ -293,6 +294,7 @@
       calendar.render();
       AirflowCalendarTimezone.init(calendar);
       AirflowCalendarFilter.init(calendar);
+      AirflowCalendarSlots.init(calendar);
       AirflowCalendarLoader.start(calendar, '{{ events_api_base }}');
       colorPicker = AirflowCalendarColors.init(calendar, '{{ colors_api_base }}');
     });

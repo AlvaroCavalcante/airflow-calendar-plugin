@@ -542,6 +542,12 @@
                     remember(gap);
                     var events = (payload && payload.events) || [];
                     var catalog = payload && payload.dag_catalog;
+                    if (global.AirflowCalendarSlots) {
+                        global.AirflowCalendarSlots.ingest(
+                            payload && payload.pools,
+                            payload && payload.slot_usage
+                        );
+                    }
                     if (global.AirflowCalendarFilter) {
                         global.AirflowCalendarFilter.ingest(events, catalog);
                     }
