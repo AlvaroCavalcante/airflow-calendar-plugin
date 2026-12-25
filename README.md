@@ -27,6 +27,14 @@ You can check more details about the project in the [Medium article](https://med
 # ✨ Key Features
 Manage complex production environments is easier with Airflow Calendar. Here are some of the key features.
 
+## Native UI Navigation
+
+A major annoyance with third-party dashboards is having to manually search for a pipeline once you find an issue. The plugin solves this by embedding a **direct shortcut** inside the metadata modal.
+
+That said, if a DAG needs further attention, just click the event and hit the "**Open DAG**" button.
+
+![Menu deep linking GIF](assets/airflow_deep_link_gif.gif)
+
 ## Informative Metadata Modal
 
 Clicking on any event in the calendar opens an informative pop-up card with important details about your DAG.
@@ -38,15 +46,6 @@ It allows you to have a snapshot of everything you need to know about that speci
 - **Recent run history**: A small timeline displaying the status of the last 5 executions so you can evaluate stability at a glance.
 
 ![Informative modal](assets/modal.png)
-
-## Native UI Navigation
-
-A major annoyance with third-party dashboards is having to manually search for a pipeline once you find an issue. The plugin solves this by embedding a **direct shortcut** inside the metadata modal.
-
-That said, if a DAG needs further attention, just click the event and hit the "**Open DAG**" button.
-
-![Menu deep linking GIF](assets/airflow_deep_link_gif.gif)
-
 
 ## Intuitive Grid View with Live Execution Status
 
