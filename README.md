@@ -35,6 +35,14 @@ That said, if a DAG needs further attention, just click the event and hit the "*
 
 ![Menu deep linking GIF](assets/airflow_deep_link_gif.gif)
 
+## Pool and Slot Control
+
+The plugin tracks the slot usage of every pool configured in your Airflow environment throughout the day.
+
+When the number of slots exceeds the pool limit, that moment is highlighted in the interface.
+
+![Pool and slot control GIF](assets/pool_demo_gif.gif)
+
 ## Informative Metadata Modal
 
 Clicking on any event in the calendar opens an informative pop-up card with important details about your DAG.
