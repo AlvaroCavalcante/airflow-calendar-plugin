@@ -129,7 +129,7 @@ The upcoming features include:
 
 - [x] **Airflow 3 Compatibility:** Support for the next generation of Airflow.
 - [x] **Dynamic Styling:** Background colors for events based on DAG tags.
-- [ ] **Search functionality:** Quickly find specific events within the calendar.
+- [x] **Search functionality:** Quickly find specific events within the calendar.
 
 ---
 
